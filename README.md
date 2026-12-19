@@ -1,144 +1,351 @@
-# OpsPulse
+dashb# OpsPulse – Cloud Service & Incident Management System
 
-OpsPulse is a cloud service and incident management dashboard for tracking service health and responding to operational incidents. It is built as a React application backed by an Express API and MongoDB through Mongoose.
+OpsPulse is a full-stack MERN application designed to monitor cloud service health, manage operational incidents, coordinate team assignments, and maintain a centralized activity history.
 
-## Features
+It provides an interactive dashboard where users can monitor service status, track incidents, view operational trends, and manage service-related activities through a responsive interface.
 
-- Live dashboard totals for services and incidents, severity/status distributions, service health, recent incidents, and 30-day UTC creation trends.
-- Service create, list, edit, and delete workflows with status and text search.
-- Incident create, list, edit, and delete workflows, linked to existing services.
-- Incident search and combined severity, status, and assignee filters, with an incident activity timeline.
-- Simple team roster for incident assignments; assignee labels are not authenticated user accounts.
-- Central activity history for service and incident changes, with search, filters, newest-first ordering, and pagination.
-- API-side validation, duplicate detection, safe error responses, and protection against deleting services that still have incidents.
-- Responsive layout with loading, error, and empty states.
-- Atlas verification script that connects, inserts and reads a temporary record, then removes its temporary collection.
+## Key Features
 
-## Technologies
+### Dashboard & Analytics
+- Live service and incident statistics.
+- Service health and incident severity distributions.
+- Incident status breakdown and recent incident activity.
+- Daily incident trends for the last 30 UTC days.
+- Data retrieved from MongoDB through the Express API.
 
-- React 18, Vite 6, Tailwind CSS 3, Axios
-- Node.js 20.19+, Express 4, express-validator
-- MongoDB Atlas and Mongoose 9
+### Service Management
+- Create, view, update, and delete services.
+- Track operational, degraded, and down statuses.
+- Search and filter services.
+- Prevent deletion of services linked to existing incidents.
 
-## Architecture
+### Incident Management
+- Create, update, view, and delete incidents.
+- Link incidents to existing services.
+- Track severity: Low, Medium, High, and Critical.
+- Manage incident status and team assignments.
+- Search and filter incidents by severity, status, service, and assignee.
+- View chronological incident activity timelines.
+- Paginated activity and incident-related workflows.
+
+### Team & Activity Management
+- Maintain a simple team assignment roster.
+- Assign team-member labels to incidents.
+- Record service and incident changes in a centralized activity log.
+- Search and filter activity records.
+- Display activity in newest-first order with pagination.
+- Preserve activity history after service or incident deletion.
+
+### Reliability & User Experience
+- Server-side input validation.
+- Duplicate record detection.
+- Centralized API error handling.
+- Loading, error, and empty states.
+- Retry actions when API requests fail.
+- Responsive layouts for desktop, tablet, and mobile screens.
+- Protection against deleting services with linked incidents.
+
+## Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React 18, Vite 6 |
+| Styling | Tailwind CSS 3 |
+| API Communication | Axios |
+| Backend | Node.js, Express.js 4 |
+| Database | MongoDB Atlas |
+| ODM | Mongoose 9 |
+| Validation | express-validator |
+| Testing | Node.js test runner and API integration tests |
+| Version Control | Git and GitHub |
+
+## Application Architecture
+
+OpsPulse follows a client-server architecture.
 
 ```text
-client/
-  src/
-    api/                 Axios API client
-    components/          Service and incident management screens
-    App.jsx              Responsive navigation and live dashboard
-    index.css            Tailwind layers and application styles
-server/
-  config/                Environment loading and MongoDB connection
-  middleware/            Safe API error handling
-  models/                Service, Incident, TeamMember, and Activity Mongoose models
-  routes/                Health, dashboard, service, incident, team, and activity APIs
-  scripts/verify-db.js   Temporary Atlas read/write verification
-  test/                  Unit and Atlas-backed API integration tests
+                 React Frontend
+                 (Vite + Tailwind)
+                        |
+                        | Axios HTTP Requests
+                        |
+                 Express REST API
+                        |
+              Validation & Middleware
+                        |
+                   Mongoose ODM
+                        |
+                  MongoDB Atlas
+                        |
+       ---------------------------------
+       |          |          |         |
+    Services   Incidents   Team     Activities
+                          Members
 ```
 
-The server loads its ignored `server/.env` file using a path relative to the server code, connects to MongoDB before listening, and calculates dashboard metrics from stored documents. The client calls the API through Axios; Vite proxies `/api` requests to `http://localhost:5000` during development.
+### Project Structure
 
-## Setup
+```text
+OpsPulse/
+│
+├── client/
+│   └── src/
+│       ├── api/                 # Axios API client
+│       ├── components/          # Application components
+│       ├── App.jsx              # Main application and dashboard
+│       └── index.css            # Application styling
+│
+├── server/
+│   ├── config/                  # Environment and database setup
+│   ├── middleware/              # API error handling
+│   ├── models/                  # Mongoose database models
+│   ├── routes/                  # REST API endpoints
+│   ├── scripts/                 # Database verification scripts
+│   └── test/                    # Backend integration tests
+│
+├── screenshots/                 # Application screenshots
+├── .gitignore
+└── README.md
+```
 
-Requirements: Node.js 20.19 or later, npm, and an accessible MongoDB Atlas cluster.
+## Getting Started
 
-1. Install packages from the repository root:
+### Prerequisites
 
-   ```sh
-   npm --prefix server install
-   npm --prefix client install
-   ```
+Install the following before running the project:
 
-2. Create `server/.env` from the placeholder file. In PowerShell:
+- Node.js 20.19 or later
+- npm
+- MongoDB Atlas account and database
+- Git
 
-   ```powershell
-   Copy-Item server/.env.example server/.env
-   ```
+### 1. Clone the Repository
 
-3. Edit `server/.env` locally and replace the placeholders with your own Atlas URI and database name:
+```bash
+git clone https://github.com/Ansu-kumar33/OpsPulse.git
+cd OpsPulse
+```
 
-   ```dotenv
-   PORT=5000
-   MONGO_URI=mongodb+srv://<username>:<password>@<cluster-host>/<database>?retryWrites=true&w=majority
-   ```
+### 2. Install Dependencies
 
-   Percent-encode reserved characters in the username or password as required by MongoDB URI syntax. Keep `server/.env` private; it is excluded by `.gitignore`. Never put real credentials in `.env.example`, source files, screenshots, or issue reports.
+From the project root:
 
-4. Start the API and frontend in separate terminals, from the repository root:
+```bash
+npm --prefix server install
+npm --prefix client install
+```
 
-   ```sh
-   npm --prefix server run dev
-   ```
+### 3. Configure Environment Variables
 
-   ```sh
-   npm --prefix client run dev
-   ```
+Create your local environment file:
 
-   Open the Vite URL printed in the client terminal (typically `http://localhost:5173`). The API listens on port 5000 by default.
+```powershell
+Copy-Item server/.env.example server/.env
+```
 
-## API
+Open `server/.env` and configure your MongoDB connection:
 
-All responses use JSON unless the response is `204 No Content`.
+```dotenv
+PORT=5000
+MONGO_URI=mongodb+srv://<username>:<password>@<cluster-host>/<database>?retryWrites=true&w=majority
+```
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| `GET` | `/api/health` | API and MongoDB connection status |
-| `GET` | `/api/dashboard` | Live service and incident totals, category distributions, 30-day daily trends, and six recent incidents |
-| `GET` | `/api/services` | List services; optional `search` and `status` filters |
-| `GET` | `/api/services/:id` | Read one service |
-| `POST` | `/api/services` | Create `{ "name", "description?", "status?" }` |
-| `PATCH` | `/api/services/:id` | Update service fields |
-| `DELETE` | `/api/services/:id` | Delete a service with no linked incidents; otherwise returns `409` |
-| `GET` | `/api/incidents` | List incidents; optional `search`, `severity`, `status`, `service`, and `assignedTo` filters |
-| `GET` | `/api/incidents/:id` | Read one incident with its chronological `timeline` |
-| `POST` | `/api/incidents` | Create `{ "title", "description", "service", "severity?", "status?", "assignedTo?" }` |
-| `PATCH` | `/api/incidents/:id` | Update incident fields |
-| `DELETE` | `/api/incidents/:id` | Delete an incident |
-| `GET` | `/api/team-members` | List assignable team-member labels |
-| `POST` | `/api/team-members` | Add `{ "name" }` to the simple assignment roster |
-| `DELETE` | `/api/team-members/:id` | Remove an unassigned team member |
-| `GET` | `/api/activities` | Search/filter activity; optional `search`, `entityType`, `action`, `page`, and `limit` |
+Replace the placeholders with your own MongoDB Atlas credentials.
 
-Service statuses are `operational`, `degraded`, or `down`. Existing legacy outage/maintenance values remain readable and are represented as `down` by the API. Incident severities are `low`, `medium`, `high`, or `critical`; statuses are `open`, `in_progress`, or `resolved`. Older incident status values remain readable and are normalized to the new status names in API responses. The dashboard returns incident totals and category distributions plus daily counts for the last 30 UTC days, derived from stored `createdAt` values. Incident details include their chronological activity timeline. Activity entries are written by API operations and retained after service or incident deletion; actor identity is not authenticated in this application. Team roster entries are assignment labels only and do not represent verified users. Invalid input and references return `400`; missing records return `404`; duplicate names or deletion conflicts return `409`. Unexpected errors do not include database connection details.
+**Important:** Keep `server/.env` private. It is excluded from Git through `.gitignore`. Never commit database credentials or other secrets.
 
-## Testing
+### 4. Start the Backend
 
-Run the backend tests, including its MongoDB API integration test:
+Open a terminal at the project root:
 
-```sh
+```bash
+npm --prefix server run dev
+```
+
+The API runs on:
+
+```text
+http://localhost:5000
+```
+
+### 5. Start the Frontend
+
+Open another terminal:
+
+```bash
+npm --prefix client run dev
+```
+
+Open the Vite development URL displayed in the terminal, typically:
+
+```text
+http://localhost:5173
+```
+
+The frontend communicates with the backend through Axios, with Vite proxying `/api` requests during development.
+
+## REST API Documentation
+
+All API responses use JSON unless the response is `204 No Content`.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/health` | Check API and database status |
+| GET | `/api/dashboard` | Retrieve dashboard analytics |
+| GET | `/api/services` | Retrieve services |
+| GET | `/api/services/:id` | Retrieve a service |
+| POST | `/api/services` | Create a service |
+| PATCH | `/api/services/:id` | Update a service |
+| DELETE | `/api/services/:id` | Delete a service |
+| GET | `/api/incidents` | Retrieve incidents |
+| GET | `/api/incidents/:id` | Retrieve incident details and timeline |
+| POST | `/api/incidents` | Create an incident |
+| PATCH | `/api/incidents/:id` | Update an incident |
+| DELETE | `/api/incidents/:id` | Delete an incident |
+| GET | `/api/team-members` | Retrieve team members |
+| POST | `/api/team-members` | Add a team member |
+| DELETE | `/api/team-members/:id` | Remove a team member |
+| GET | `/api/activities` | Retrieve activity history |
+
+### API Capabilities
+
+- Service filtering by search term and status.
+- Incident filtering by search, severity, status, service, and assignee.
+- Activity filtering by search term, entity type, and action.
+- Pagination using `page` and `limit` parameters where supported.
+- Validation of request data and referenced records.
+- Consistent handling of missing records, duplicates, and deletion conflicts.
+
+### Response Status Codes
+
+| Status | Meaning |
+|---|---|
+| 200 | Request successful |
+| 201 | Resource created |
+| 204 | Resource deleted successfully |
+| 400 | Invalid input or reference |
+| 404 | Resource not found |
+| 409 | Duplicate record or deletion conflict |
+| 500 | Unexpected server error |
+
+## Testing & Verification
+
+Testing was performed to verify backend workflows, database operations, and frontend production compilation.
+
+### Backend Tests
+
+Run:
+
+```bash
 npm --prefix server test
 ```
 
-The integration test connects using `server/.env`, creates uniquely named temporary documents, exercises CRUD, validation, filtering, and dashboard aggregation, then deletes the test data. It requires a working Atlas connection and should not be treated as passed if it is skipped.
+**Latest reported result:**
+- 12 tests passed.
+- 0 tests failed.
 
-Check Atlas connectivity and temporary write/read/cleanup independently:
+The integration tests cover important API workflows, including CRUD operations, validation, filtering, service references, dashboard aggregation, and test-data cleanup.
 
-```sh
+The integration tests require a working MongoDB Atlas connection. A skipped integration test should not be counted as a successful test.
+
+### MongoDB Atlas Verification
+
+Run:
+
+```bash
 npm --prefix server run verify:db
 ```
 
-This script reports only safe status messages, inserts and reads a temporary record in a unique temporary collection, drops that collection, and disconnects.
+This script:
+1. Connects to MongoDB Atlas.
+2. Creates a temporary collection.
+3. Inserts and reads a test record.
+4. Removes the temporary collection.
+5. Disconnects from the database.
 
-Build the production frontend:
+### Frontend Production Build
 
-```sh
+Run:
+
+```bash
 npm --prefix client run build
 ```
 
-## Screenshots
+The production build completed successfully during final verification.
 
-Screenshots have not yet been captured. Add current application screenshots here after launching the app locally; confirm they contain no credentials or private incident details before sharing.
+## Development with Code0
 
-## CodeZero development examples
+Code0 was used as an AI-assisted development tool during the implementation and improvement of OpsPulse.
 
-These examples describe work and command results observed during this development session. The independent checks below are reproducible checks for the project owner; they are not claims that the owner has already performed a manual review.
+The following examples describe the development activities and verification performed during the project.
 
-1. **Mongo-backed API:** CodeZero added service, incident, and dashboard routes. `npm --prefix server test` exercised validation, service references, CRUD, filters, dashboard totals, and cleanup against Atlas: **10 tests passed, 0 failed, 0 skipped**. **Independent check:** run the backend tests and inspect the API response examples above.
-2. **Atlas connectivity verification:** CodeZero ran `npm --prefix server run verify:db`: **connection, temporary insert/read, and test collection removal passed**. **Independent check:** rerun the verification command; it does not display the connection URI.
-3. **Live dashboard:** CodeZero connected the React overview to `/api/dashboard` through Axios and added refresh, loading, error, and empty states. `npm --prefix client run build` **passed**. **Independent check:** run the app locally and compare displayed totals to the Atlas-backed API response.
-4. **Service and incident workflows:** CodeZero added Axios-backed create/edit/delete screens, server-side search and filters, service linking, and validation feedback. The Atlas API integration test **passed** its workflow coverage, and the frontend production build **passed**. **Independent check:** use the Services and Incidents sections in the local app to create, edit, filter, and remove temporary test records.
+### 1. Backend API and Database Integration
+- Developed service, incident, and dashboard API workflows.
+- Connected Express routes to MongoDB using Mongoose.
+- Added validation, duplicate detection, and error handling.
+- Verified API workflows through backend integration tests.
 
+### 2. Dashboard and Analytics
+- Connected dashboard components to live API data.
+- Implemented service and incident statistics.
+- Added severity, status, and service-health distributions.
+- Added recent incidents and 30-day incident trends.
+- Verified the frontend production build and manually inspected the dashboard.
 
-5. **Activity history and team management:** CodeZero implemented persistent activity records, chronological incident timelines, team assignments, and dashboard analytics. The backend test suite passed **10/10 tests**, and the frontend production build passed. **Independent check:** inspect activity history, incident timelines, team assignments, and dashboard data through the running application and API.
+### 3. Incident, Service, and Team Workflows
+- Implemented service and incident CRUD operations.
+- Added search and filtering functionality.
+- Connected incidents to services.
+- Implemented team assignment and incident timelines.
+- Verified backend workflows through integration tests.
+
+### 4. Activity History and Pagination
+- Implemented persistent activity records.
+- Added activity search, filtering, and pagination.
+- Prevented duplicate incident activity events.
+- Added paginated incident listing and chronological timelines.
+- Added test cleanup to improve integration-test reliability.
+
+### 5. Reliability, Responsiveness, and Final Verification
+- Improved loading, error, empty, and retry states.
+- Improved responsive layouts for smaller screens.
+- Added protection against stale incident timeline responses.
+- Reviewed API security settings and documented authentication limitations.
+- Updated project documentation and setup instructions.
+
+**Independent verification:** Project checks included backend tests, frontend production builds, Git whitespace checks, and MongoDB Atlas read/write verification. Browser-level automated testing was not configured.
+
+## Known Limitations
+
+- Authentication and role-based authorization are not implemented.
+- API mutation endpoints are publicly accessible and should not be exposed to the public internet without additional security controls.
+- Team-member entries are assignment labels, not authenticated user accounts.
+- Activity actor names are not verified identities.
+- Existing incidents do not automatically receive historical timeline entries for changes made before timeline tracking was introduced.
+- Dashboard charts display empty states when there is no corresponding incident data.
+- Automated frontend component and browser tests are not currently configured.
+
+## Future Improvements
+
+- Add user authentication and role-based access control.
+- Introduce real-time incident notifications.
+- Add automated frontend and end-to-end testing.
+- Implement audit trails with authenticated user identities.
+- Add deployment and production monitoring.
+- Improve dashboard reporting and export functionality.
+
+## Project Information
+
+**Project:** OpsPulse – Cloud Service & Incident Management System  
+**Category:** Full-Stack Web Development  
+**Architecture:** MERN Stack  
+**Database:** MongoDB Atlas  
+**Development Assistance:** Code0
+
+**GitHub Repository:**
+
+https://github.com/Ansu-kumar33/OpsPulse
+
+---
+
+*Built as a practical full-stack development project to explore service monitoring, incident management, REST API development, database integration, and AI-assisted software development.*oard data through the running application and API.
