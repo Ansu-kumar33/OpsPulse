@@ -10,8 +10,26 @@ import teamMemberRoutes from "./routes/teamMembers.js";
 
 export const app = express();
 
-app.use(cors());
-app.use(express.json());
+app.use(
+  cors({
+    origin(origin, callback) {
+      const configuredOrigins = (process.env.CORS_ORIGIN ?? "")
+        .split(",")
+        .map((allowedOrigin) => allowedOrigin.trim())
+        .filter(Boolean);
+      const allowedOrigins =
+        configuredOrigins.length > 0
+          ? configuredOrigins
+          : ["http://localhost:5173", "http://127.0.0.1:5173"];
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
+  }),
+);
+app.use(express.json({ limit: "100kb" }));
 
 app.get("/api/health", (_request, response) => {
   const databaseStatus = getDatabaseStatus();

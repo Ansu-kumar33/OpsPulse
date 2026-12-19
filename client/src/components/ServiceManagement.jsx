@@ -95,6 +95,7 @@ function ServiceManagement({ onDataChange }) {
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [listError, setListError] = useState("");
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -105,15 +106,18 @@ function ServiceManagement({ onDataChange }) {
 
   const loadServices = useCallback(async (signal) => {
     setLoading(true);
+    setListError("");
     try {
       const params = {};
       if (search.trim()) params.search = search.trim();
       if (status) params.status = status;
       const { data } = await apiClient.get("/services", { params, signal });
       setServices(data);
-      setError("");
     } catch (requestError) {
-      if (requestError.code !== "ERR_CANCELED") setError(getErrorMessage(requestError));
+      if (requestError.code !== "ERR_CANCELED") {
+        setServices([]);
+        setListError(getErrorMessage(requestError));
+      }
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
@@ -248,6 +252,19 @@ function ServiceManagement({ onDataChange }) {
           <div className="list-feedback" role="status">
             <span className="loading-spinner" /> Loading services…
           </div>
+        ) : listError ? (
+          <div className="empty-state list-empty list-error" role="alert">
+            <div className="empty-icon">!</div>
+            <h3>Could not load services</h3>
+            <p>{listError}</p>
+            <button
+              className="button button-primary mt-5"
+              onClick={() => loadServices()}
+              type="button"
+            >
+              Retry
+            </button>
+          </div>
         ) : services.length === 0 ? (
           <div className="empty-state list-empty">
             <div className="empty-icon">▣</div>
@@ -307,10 +324,12 @@ function ServiceManagement({ onDataChange }) {
           ))
         )}
       </div>
-      <p className="record-count">
-        {services.length} {services.length === 1 ? "service" : "services"}
-        {search || status ? " matching filters" : " in your workspace"}
-      </p>
+      {!loading && !listError && (
+        <p className="record-count">
+          {services.length} {services.length === 1 ? "service" : "services"}
+          {search || status ? " matching filters" : " in your workspace"}
+        </p>
+      )}
     </section>
   );
 }

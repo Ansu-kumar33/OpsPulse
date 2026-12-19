@@ -89,16 +89,41 @@ router.get(
     query("assignedTo")
       .optional()
       .custom((value) => value === "unassigned" || mongoose.isValidObjectId(value)),
+    query("page").optional().isInt({ min: 1 }),
+    query("limit").optional().isInt({ min: 1, max: 100 }),
     validateRequest,
   ],
   async (request, response, next) => {
     try {
-      const incidents = await Incident.find(applyFilters(request))
+      const filter = applyFilters(request);
+      if (request.query.page || request.query.limit) {
+        const page = Number.parseInt(request.query.page ?? "1", 10);
+        const limit = Number.parseInt(request.query.limit ?? "20", 10);
+        const [incidents, total] = await Promise.all([
+          Incident.find(filter)
+            .populate("service", "name status")
+            .populate("assignedTo", "name")
+            .sort({ createdAt: -1, _id: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit),
+          Incident.countDocuments(filter),
+        ]);
+        return response.json({
+          incidents: incidents.map(normalizeIncident),
+          pagination: {
+            page,
+            limit,
+            total,
+            totalPages: Math.ceil(total / limit),
+          },
+        });
+      }
+      const incidents = await Incident.find(filter)
         .populate("service", "name status")
         .populate("assignedTo", "name")
         .sort({ createdAt: -1, _id: -1 })
         .limit(200);
-      response.json(incidents.map(normalizeIncident));
+      return response.json(incidents.map(normalizeIncident));
     } catch (error) {
       next(error);
     }
@@ -257,19 +282,19 @@ router.patch(
         entityId: incident._id,
         entityName: incident.title,
       };
-      const changes = [];
+      let specificActivityRecorded = false;
 
       if (before.status !== after.status) {
-        changes.push({
-          field: "status",
-          previousValue: before.status,
-          newValue: after.status,
-        });
+        specificActivityRecorded = true;
         await recordActivity({
           ...activityContext,
           action: "incident.status_changed",
           description: `Incident status changed from ${before.status} to ${after.status}.`,
-          changes: [changes.at(-1)],
+          changes: [{
+            field: "status",
+            previousValue: before.status,
+            newValue: after.status,
+          }],
         });
         if (after.status === "resolved") {
           await recordActivity({
@@ -285,7 +310,7 @@ router.patch(
           previousValue: before.severity,
           newValue: after.severity,
         };
-        changes.push(change);
+        specificActivityRecorded = true;
         await recordActivity({
           ...activityContext,
           action: "incident.severity_changed",
@@ -303,7 +328,7 @@ router.patch(
           previousValue: previousMember?.name ?? "",
           newValue: nextMember?.name ?? "",
         };
-        changes.push(change);
+        specificActivityRecorded = true;
         await recordActivity({
           ...activityContext,
           action: "incident.assigned",
@@ -313,7 +338,10 @@ router.patch(
           changes: [change],
         });
       }
-      if (Object.keys(before).some((field) => before[field] !== after[field])) {
+      const detailFieldsChanged = ["title", "description", "service"].some(
+        (field) => before[field] !== after[field],
+      );
+      if (detailFieldsChanged && !specificActivityRecorded) {
         await recordActivity({
           ...activityContext,
           action: "incident.updated",

@@ -1297,6 +1297,11 @@ a:focus-visible {
   padding: 48px 20px;
 }
 
+.list-error .empty-icon {
+  color: #bb4449;
+  background: #ffeceb;
+}
+
 .record-count {
   margin: 11px 1px;
   color: #929eaf;
@@ -1722,6 +1727,13 @@ a:focus-visible {
   font-size: 9px;
 }
 
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 .mt-5 {
   margin-top: 15px;
 }
@@ -1750,12 +1762,51 @@ a:focus-visible {
     padding-left: 27px;
   }
 
+  .management-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .management-toolbar .search-field {
+    min-width: 220px;
+  }
+
   .metric-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .overview-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .management-list-heading {
+    display: none;
+  }
+
+  .management-list-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 9px;
+    padding: 13px;
+  }
+
+  .service-list-row .record-primary,
+  .incident-list-row .incident-record {
+    grid-column: 1 / -1;
+  }
+
+  .service-list-row .record-date,
+  .incident-list-row .incident-service {
+    grid-column: 1;
+  }
+
+  .incident-list-row .incident-assignee {
+    grid-column: 1 / -1;
+  }
+
+  .record-actions {
+    grid-column: 2;
+    grid-row: 1;
   }
 }
 
@@ -1828,11 +1879,6 @@ a:focus-visible {
   .service-list-row .record-primary,
   .incident-list-row .incident-record {
     grid-column: 1 / -1;
-  }
-
-  .service-list-row .record-date,
-  .incident-list-row .incident-service {
-    display: none;
   }
 
   .incident-list-row .incident-assignee {

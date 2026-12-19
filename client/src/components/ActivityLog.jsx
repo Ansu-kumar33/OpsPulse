@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import apiClient from "../api/client.js";
 
 const actionOptions = [
@@ -28,35 +28,41 @@ function ActivityLog() {
   const [entityType, setEntityType] = useState("");
   const [action, setAction] = useState("");
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [listError, setListError] = useState("");
+  const [retryNonce, setRetryNonce] = useState(0);
+
+  const loadActivities = useCallback(async (signal) => {
+    setLoading(true);
+    setListError("");
+    try {
+      const params = { page: pagination.page, limit: pagination.limit };
+      if (search.trim()) params.search = search.trim();
+      if (entityType) params.entityType = entityType;
+      if (action) params.action = action;
+      const { data } = await apiClient.get("/activities", {
+        params,
+        signal,
+      });
+      setActivities(data.activities);
+      setPagination(data.pagination);
+    } catch (requestError) {
+      if (requestError.code !== "ERR_CANCELED") {
+        setActivities([]);
+        setListError(getErrorMessage(requestError));
+      }
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, [action, entityType, pagination.limit, pagination.page, search]);
 
   useEffect(() => {
     const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      setLoading(true);
-      try {
-        const params = { page: pagination.page, limit: pagination.limit };
-        if (search.trim()) params.search = search.trim();
-        if (entityType) params.entityType = entityType;
-        if (action) params.action = action;
-        const { data } = await apiClient.get("/activities", {
-          params,
-          signal: controller.signal,
-        });
-        setActivities(data.activities);
-        setPagination(data.pagination);
-        setError("");
-      } catch (requestError) {
-        if (requestError.code !== "ERR_CANCELED") setError(getErrorMessage(requestError));
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    }, 180);
+    const timer = window.setTimeout(() => loadActivities(controller.signal), 180);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [action, entityType, pagination.limit, pagination.page, search]);
+  }, [loadActivities, retryNonce]);
 
   function updateFilter(setter) {
     return (event) => {
@@ -67,14 +73,6 @@ function ActivityLog() {
 
   return (
     <section className="management-page">
-      {error && (
-        <div className="error-banner" role="alert">
-          <span>{error}</span>
-          <button onClick={() => setError("")} aria-label="Dismiss error">
-            ×
-          </button>
-        </div>
-      )}
       <div className="management-toolbar">
         <label className="search-field">
           <span aria-hidden="true">⌕</span>
@@ -128,6 +126,19 @@ function ActivityLog() {
           <div className="list-feedback" role="status">
             <span className="loading-spinner" /> Loading activity…
           </div>
+        ) : listError ? (
+          <div className="empty-state list-empty list-error" role="alert">
+            <div className="empty-icon">!</div>
+            <h3>Could not load activity</h3>
+            <p>{listError}</p>
+            <button
+              className="button button-primary mt-5"
+              onClick={() => setRetryNonce((current) => current + 1)}
+              type="button"
+            >
+              Retry
+            </button>
+          </div>
         ) : activities.length === 0 ? (
           <div className="empty-state list-empty">
             <div className="empty-icon">◷</div>
@@ -177,34 +188,36 @@ function ActivityLog() {
           </>
         )}
       </div>
-      <div className="activity-pagination">
-        <span>
-          {pagination.total} {pagination.total === 1 ? "event" : "events"}
-        </span>
-        <div>
-          <button
-            className="button button-secondary"
-            disabled={pagination.page <= 1 || loading}
-            onClick={() =>
-              setPagination((current) => ({ ...current, page: current.page - 1 }))
-            }
-          >
-            Previous
-          </button>
+      {!loading && !listError && (
+        <div className="activity-pagination">
           <span>
-            Page {pagination.page} of {Math.max(pagination.totalPages, 1)}
+            {pagination.total} {pagination.total === 1 ? "event" : "events"}
           </span>
-          <button
-            className="button button-secondary"
-            disabled={pagination.page >= pagination.totalPages || loading}
-            onClick={() =>
-              setPagination((current) => ({ ...current, page: current.page + 1 }))
-            }
-          >
-            Next
-          </button>
+          <div>
+            <button
+              className="button button-secondary"
+              disabled={pagination.page <= 1 || loading}
+              onClick={() =>
+                setPagination((current) => ({ ...current, page: current.page - 1 }))
+              }
+            >
+              Previous
+            </button>
+            <span>
+              Page {pagination.page} of {Math.max(pagination.totalPages, 1)}
+            </span>
+            <button
+              className="button button-secondary"
+              disabled={pagination.page >= pagination.totalPages || loading}
+              onClick={() =>
+                setPagination((current) => ({ ...current, page: current.page + 1 }))
+              }
+            >
+              Next
+            </button>
+          </div>
         </div>
-      </div>
+      )}
       <p className="activity-disclaimer">
         Events are generated by the API. Actor identity is not authenticated in this application.
       </p>

@@ -23,6 +23,8 @@ function IncidentForm({
   teamMembers,
   timeline,
   timelineLoading,
+  timelineError,
+  onTimelineRetry,
   saving,
   onCancel,
   onSubmit,
@@ -165,6 +167,11 @@ function IncidentForm({
                 </div>
                 {timelineLoading ? (
                   <p className="timeline-feedback">Loading timeline…</p>
+                ) : timelineError ? (
+                  <div className="inline-error" role="alert">
+                    <span>{timelineError}</span>
+                    <button type="button" onClick={onTimelineRetry}>Retry</button>
+                  </div>
                 ) : timeline.length === 0 ? (
                   <p className="timeline-feedback">No activity history is available.</p>
                 ) : (
@@ -205,6 +212,7 @@ function IncidentManagement({ onDataChange }) {
   const [teamMembers, setTeamMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [listError, setListError] = useState("");
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [severity, setSeverity] = useState("");
@@ -214,6 +222,14 @@ function IncidentManagement({ onDataChange }) {
   const [formOpen, setFormOpen] = useState(false);
   const [timeline, setTimeline] = useState([]);
   const [timelineLoading, setTimelineLoading] = useState(false);
+  const [timelineError, setTimelineError] = useState("");
+  const timelineRequestRef = useRef(null);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 20,
+    total: 0,
+    totalPages: 0,
+  });
   const [teamManagementOpen, setTeamManagementOpen] = useState(false);
   const [teamMemberName, setTeamMemberName] = useState("");
   const [memberSaving, setMemberSaving] = useState(false);
@@ -223,27 +239,39 @@ function IncidentManagement({ onDataChange }) {
 
   const loadIncidents = useCallback(async (signal) => {
     setLoading(true);
+    setListError("");
     try {
       const params = {};
       if (search.trim()) params.search = search.trim();
       if (severity) params.severity = severity;
       if (status) params.status = status;
       if (assignedTo) params.assignedTo = assignedTo;
+      params.page = pagination.page;
+      params.limit = pagination.limit;
       const [incidentResponse, serviceResponse, memberResponse] = await Promise.all([
         apiClient.get("/incidents", { params, signal }),
         apiClient.get("/services", { signal }),
         apiClient.get("/team-members", { signal }),
       ]);
-      setIncidents(incidentResponse.data);
+      if (Array.isArray(incidentResponse.data)) {
+        setIncidents(incidentResponse.data);
+      } else {
+        setIncidents(incidentResponse.data.incidents ?? []);
+        setPagination(incidentResponse.data.pagination ?? pagination);
+      }
       setServices(serviceResponse.data);
       setTeamMembers(memberResponse.data);
-      setError("");
     } catch (requestError) {
-      if (requestError.code !== "ERR_CANCELED") setError(getErrorMessage(requestError));
+      if (requestError.code !== "ERR_CANCELED") {
+        setIncidents([]);
+        setServices([]);
+        setTeamMembers([]);
+        setListError(getErrorMessage(requestError));
+      }
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [assignedTo, search, severity, status]);
+  }, [assignedTo, pagination.limit, pagination.page, search, severity, status]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -300,17 +328,37 @@ function IncidentManagement({ onDataChange }) {
   }
 
   function openForm(incident = null) {
+    timelineRequestRef.current?.abort();
     setFormIncident(incident);
     setFormOpen(true);
     setTimeline([]);
+    setTimelineError("");
     setError("");
     if (incident) {
       setTimelineLoading(true);
+      const controller = new AbortController();
+      timelineRequestRef.current = controller;
       apiClient
-        .get(`/incidents/${incident._id}`)
-        .then(({ data }) => setTimeline(data.timeline ?? []))
-        .catch((requestError) => setError(getErrorMessage(requestError)))
-        .finally(() => setTimelineLoading(false));
+        .get(`/incidents/${incident._id}`, { signal: controller.signal })
+        .then(({ data }) => {
+          if (timelineRequestRef.current === controller) {
+            setTimeline(data.timeline ?? []);
+            setTimelineError("");
+          }
+        })
+        .catch((requestError) => {
+          if (
+            timelineRequestRef.current === controller &&
+            requestError.code !== "ERR_CANCELED"
+          ) {
+            setTimelineError(getErrorMessage(requestError));
+          }
+        })
+        .finally(() => {
+          if (timelineRequestRef.current === controller) {
+            setTimelineLoading(false);
+          }
+        });
     }
   }
 
@@ -355,7 +403,13 @@ function IncidentManagement({ onDataChange }) {
           teamMembers={teamMembers}
           timeline={timeline}
           timelineLoading={timelineLoading}
-          onCancel={() => setFormOpen(false)}
+          timelineError={timelineError}
+          onTimelineRetry={() => openForm(formIncident)}
+          onCancel={() => {
+            timelineRequestRef.current?.abort();
+            setTimelineLoading(false);
+            setFormOpen(false);
+          }}
           onSubmit={saveIncident}
           saving={saving}
           services={services}
@@ -382,7 +436,10 @@ function IncidentManagement({ onDataChange }) {
           <span aria-hidden="true">⌕</span>
           <input
             aria-label="Search incidents"
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPagination((current) => ({ ...current, page: 1 }));
+            }}
             placeholder="Search incidents…"
             value={search}
           />
@@ -390,7 +447,10 @@ function IncidentManagement({ onDataChange }) {
         <select
           aria-label="Filter incidents by severity"
           className="filter-select"
-          onChange={(event) => setSeverity(event.target.value)}
+          onChange={(event) => {
+            setSeverity(event.target.value);
+            setPagination((current) => ({ ...current, page: 1 }));
+          }}
           value={severity}
         >
           <option value="">All severities</option>
@@ -402,7 +462,10 @@ function IncidentManagement({ onDataChange }) {
         <select
           aria-label="Filter incidents by status"
           className="filter-select"
-          onChange={(event) => setStatus(event.target.value)}
+          onChange={(event) => {
+            setStatus(event.target.value);
+            setPagination((current) => ({ ...current, page: 1 }));
+          }}
           value={status}
         >
           <option value="">All statuses</option>
@@ -413,7 +476,10 @@ function IncidentManagement({ onDataChange }) {
         <select
           aria-label="Filter incidents by assignee"
           className="filter-select"
-          onChange={(event) => setAssignedTo(event.target.value)}
+          onChange={(event) => {
+            setAssignedTo(event.target.value);
+            setPagination((current) => ({ ...current, page: 1 }));
+          }}
           value={assignedTo}
         >
           <option value="">All assignees</option>
@@ -433,6 +499,7 @@ function IncidentManagement({ onDataChange }) {
               setSeverity("");
               setStatus("");
               setAssignedTo("");
+              setPagination((current) => ({ ...current, page: 1 }));
             }}
           >
             Clear filters
@@ -506,6 +573,19 @@ function IncidentManagement({ onDataChange }) {
           <div className="list-feedback" role="status">
             <span className="loading-spinner" /> Loading incidents…
           </div>
+        ) : listError ? (
+          <div className="empty-state list-empty list-error" role="alert">
+            <div className="empty-icon">!</div>
+            <h3>Could not load incidents</h3>
+            <p>{listError}</p>
+            <button
+              className="button button-primary mt-5"
+              onClick={() => loadIncidents()}
+              type="button"
+            >
+              Retry
+            </button>
+          </div>
         ) : incidents.length === 0 ? (
           <div className="empty-state list-empty">
             <div className="empty-icon empty-icon-green">✓</div>
@@ -561,10 +641,43 @@ function IncidentManagement({ onDataChange }) {
           ))
         )}
       </div>
-      <p className="record-count">
-        {incidents.length} {incidents.length === 1 ? "incident" : "incidents"}
-        {search || severity || status || assignedTo ? " matching filters" : " in your workspace"}
-      </p>
+      {!loading && !listError && (
+        <>
+          <div className="activity-pagination incident-pagination">
+            <span>
+              {pagination.total} {pagination.total === 1 ? "incident" : "incidents"}
+            </span>
+            <div>
+              <button
+                className="button button-secondary"
+                disabled={pagination.page <= 1 || loading}
+                onClick={() =>
+                  setPagination((current) => ({ ...current, page: current.page - 1 }))
+                }
+              >
+                Previous
+              </button>
+              <span>
+                Page {pagination.page} of {Math.max(pagination.totalPages, 1)}
+              </span>
+              <button
+                className="button button-secondary"
+                disabled={pagination.page >= pagination.totalPages || loading}
+                onClick={() =>
+                  setPagination((current) => ({ ...current, page: current.page + 1 }))
+                }
+              >
+                Next
+              </button>
+            </div>
+          </div>
+          <p className="record-count">
+            Showing {incidents.length}{" "}
+            {search || severity || status || assignedTo ? "matching" : "workspace"}{" "}
+            {incidents.length === 1 ? "incident" : "incidents"}
+          </p>
+        </>
+      )}
     </section>
   );
 }
